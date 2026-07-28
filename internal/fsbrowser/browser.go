@@ -2,6 +2,7 @@ package fsbrowser
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"strings"
 	"time"
 )
+
+var ErrBinaryFile = errors.New("binary file")
 
 type Entry struct {
 	Name    string
@@ -108,7 +111,7 @@ func Preview(path string, limit int64) (string, error) {
 		return "", err
 	}
 	if bytes.IndexByte(data, 0) >= 0 {
-		return "", fmt.Errorf("binary file preview is not supported")
+		return "", ErrBinaryFile
 	}
 	truncated := int64(len(data)) > limit
 	if truncated {

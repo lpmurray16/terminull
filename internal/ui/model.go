@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/lpmurray16/terminull/internal/fileopen"
 	"github.com/lpmurray16/terminull/internal/fsbrowser"
 	"github.com/lpmurray16/terminull/internal/runner"
 )
@@ -26,6 +28,11 @@ const (
 )
 
 type commandFinishedMsg runner.Result
+
+type fileOpenedMsg struct {
+	name string
+	err  error
+}
 
 type Model struct {
 	cwd        string
@@ -123,6 +130,13 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = "command failed"
 		}
 		m.setOutput(fmt.Sprintf("%s  %s\n\n%s", m.cwd, cyanText("$ "+msg.Command), msg.Output))
+		return m, nil
+	case fileOpenedMsg:
+		if msg.err != nil {
+			m.fail(msg.err)
+			return m, nil
+		}
+		m.status = "opened " + msg.name
 		return m, nil
 	case tea.KeyMsg:
 		if msg.String() == "ctrl+c" {
@@ -306,7 +320,13 @@ func (m Model) openSelected() (tea.Model, tea.Cmd) {
 		m.changeDirectory(entry.Path)
 		return m, nil
 	}
+	if shouldOpenExternally(entry.Path) {
+		return m.launchFile(entry)
+	}
 	preview, err := fsbrowser.Preview(entry.Path, 128*1024)
+	if errors.Is(err, fsbrowser.ErrBinaryFile) {
+		return m.launchFile(entry)
+	}
 	if err != nil {
 		m.fail(err)
 		return m, nil
@@ -314,6 +334,23 @@ func (m Model) openSelected() (tea.Model, tea.Cmd) {
 	m.setOutput(fmt.Sprintf("%s\n%s · %s\n\n%s", entry.Path, formatBytes(entry.Size), entry.ModTime.Format("2006-01-02 15:04"), preview))
 	m.status = "previewing " + entry.Name
 	return m, nil
+}
+
+func (m Model) launchFile(entry fsbrowser.Entry) (tea.Model, tea.Cmd) {
+	m.status = "opening " + entry.Name
+	m.setOutput(fmt.Sprintf("%s\n%s · %s\n\nOpening with the Windows default action…", entry.Path, formatBytes(entry.Size), entry.ModTime.Format("2006-01-02 15:04")))
+	return m, func() tea.Msg {
+		return fileOpenedMsg{name: entry.Name, err: fileopen.Open(entry.Path)}
+	}
+}
+
+func shouldOpenExternally(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".exe", ".lnk":
+		return true
+	default:
+		return false
+	}
 }
 
 func (m *Model) changeDirectory(path string) {
