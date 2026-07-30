@@ -346,7 +346,7 @@ func (m Model) launchFile(entry fsbrowser.Entry) (tea.Model, tea.Cmd) {
 
 func shouldOpenExternally(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".exe", ".lnk":
+	case ".exe", ".lnk", ".url":
 		return true
 	default:
 		return false

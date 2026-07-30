@@ -11,7 +11,7 @@ A keyboard-driven file explorer and command terminal built with Go, Bubble Tea, 
 - Enter folders and jump to the parent or home directory
 - Toggle dotfiles
 - Preview text files in the output pane
-- Launch `.exe` and `.lnk` files, and open other binary files with the Windows default action
+- Launch `.exe`, `.lnk`, and `.url` files, and open other binary files with the Windows default action
 - Run shell commands in the currently displayed directory
 - Preserve command history for the current session
 - Scroll long command output
